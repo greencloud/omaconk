@@ -265,6 +265,18 @@ Ui.BarWidget {
         Section {
           Ui.PanelSectionHeader { text: strings.t("network") }
           Metric {
+            caption: strings.t("suricata")
+            value: {
+              if (!root.readings) return "—"
+              const alert = root.readings.suricata
+              if (!alert) return strings.t("suricataUnavailable")
+              if (!alert.signature) return strings.t("suricataQuiet")
+              const date = new Date(alert.timestamp)
+              const time = date.toLocaleString(Qt.locale(Commons.I18n.formatLocale), Locale.ShortFormat)
+              return alert.signature + "\n" + time
+            }
+          }
+          Metric {
             caption: strings.t("dns")
             value: root.readings && root.readings.dns.length ? root.readings.dns.join("\n") : "—"
           }
