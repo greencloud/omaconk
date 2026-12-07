@@ -1,3 +1,4 @@
+from datetime import datetime
 import ipaddress
 import json
 import os
@@ -91,6 +92,52 @@ def dns_servers():
             or configured[:8])
 
 
+def latest_suricata_alert(directory=Path("/var/log/suricata")):
+    try:
+        logs = sorted(
+            (path for path in directory.iterdir() if re.fullmatch(r"eve-\d{4}-\d{2}-\d{2}\.json", path.name)),
+            reverse=True,
+        )
+        standard_log = directory / "eve.json"
+        if standard_log.exists():
+            logs.insert(0, standard_log)
+        for path in logs:
+            latest = None
+            with path.open("rb") as log:
+                for line in log:
+                    if len(line) > 65536 or b'"event_type"' not in line or b'"alert"' not in line:
+                        continue
+                    try:
+                        event = json.loads(line)
+                        if event["event_type"] != "alert":
+                            continue
+                        alert = event["alert"]
+                        signature = alert["signature"]
+                        if (alert.get("signature_id"), signature) in (
+                            (1000001, "Local Suricata setup verification"),
+                            (1000002, "Local Suricata live verification"),
+                        ):
+                            continue
+                        if not isinstance(signature, str):
+                            continue
+                        signature = "".join(char for char in signature[:160] if char.isprintable())
+                        if not signature.strip():
+                            continue
+                        stamp = datetime.fromisoformat(event["timestamp"])
+                        if stamp.tzinfo is None:
+                            continue
+                        if latest is None or stamp >= latest[0]:
+                            latest = (stamp, signature)
+                    except (KeyError, ValueError, AttributeError, TypeError):
+                        continue
+            if latest:
+                stamp, signature = latest
+                return {"signature": signature, "timestamp": stamp.isoformat(timespec="seconds")}
+        return {}
+    except OSError:
+        return None
+
+
 def public_ip():
     # Cap the response and accept exactly one globally routable address.
     try:
@@ -128,6 +175,7 @@ def metrics():
         "topRam": sorted(processes, key=lambda row: row["ram"], reverse=True)[:3],
         "temperatures": temperatures(),
         "dns": dns_servers(),
+        "suricata": latest_suricata_alert(),
     }
 
 

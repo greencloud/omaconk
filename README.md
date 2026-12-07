@@ -23,8 +23,14 @@ omarchy bar put local.system-monitor --after omarchy.monitor
 
 Click the chip icon next to the display controls. The panel shows CPU
 utilization and load averages, CPU/GPU/NVMe temperatures, RAM and swap usage,
-the three highest CPU and RAM consumers, and configured DNS servers. Local
-readings refresh while the panel is open.
+the three highest CPU and RAM consumers, the latest Suricata alert, and
+configured DNS servers. Local readings refresh while the panel is open.
+
+The Suricata row shows the alert name and local time. It reads
+`/var/log/suricata/eve.json` or daily `eve-YYYY-MM-DD.json` files. The desktop
+account needs read access to the files and access to the log directory.
+Suricata is optional. The row shows when logs are unavailable or contain
+no alerts.
 
 Click **Look up via ipify** to display your public IP. The widget contacts
 ipify over HTTPS only when you click the button. The returned address reflects
@@ -41,7 +47,9 @@ Run these checks from the repository root.
 ```sh
 omarchy plugin validate "$PWD"
 python3 metrics.py
+python3 -B -m unittest discover -s tests
 ```
 
 For a live check, install the plugin, open the panel, and verify the process
-rankings, sensor readings, DNS list, and on-demand public IP lookup.
+rankings, sensor readings, Suricata alert, DNS list, and on-demand public IP
+lookup.
